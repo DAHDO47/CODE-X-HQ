@@ -164,6 +164,13 @@ class StartChoice(NamedTuple):
     skip_permissions: bool = False
     #: `cmd` oder `powershell`: welche Shell die Konsole stellt.
     shell: str = DEFAULT_SHELL
+    #: Claude mit `--remote-control`. Bei Codex immer aus.
+    remote_control: bool = False
+    #: Die juengste Sitzung im Ordner fortsetzen statt eine neue beginnen.
+    resume: bool = False
+    #: Ob sich `resume` ueberhaupt waehlen liess. Ein ausgegrautes
+    #: Haekchen meldet 'aus' - gemerkt werden soll das nicht.
+    resume_offered: bool = True
 
 
 class _AgentDialog(_ChromeDialog):
@@ -180,6 +187,9 @@ class _AgentDialog(_ChromeDialog):
         project: Project,
         last: str,
         last_shell: str = DEFAULT_SHELL,
+        last_remote: bool = False,
+        last_resume: bool = False,
+        can_resume_claude: bool = True,
     ) -> None:
         super().__init__(parent, tr("WOMIT STARTEN?"))
         self.setMinimumWidth(440)
@@ -238,6 +248,30 @@ class _AgentDialog(_ChromeDialog):
             button.toggled.connect(self._sync_skip_box)
         self._sync_skip_box()
 
+        # Gemerkt wie die Shell - es erlaubt nichts, es macht die Sitzung
+        # nur auch aus claude.ai und der App erreichbar. Nur Claude kennt
+        # den Schalter; bei Codex ist das Haekchen ausgegraut.
+        # Gemerkt wie die Shell. Hat Claude in diesem Ordner noch keine
+        # Sitzung, ist das Haekchen ausgegraut - `claude --continue` braeche
+        # sonst sofort ab. Codex wird nicht geprueft, siehe
+        # `runner.can_resume_claude`.
+        self._can_resume_claude = can_resume_claude
+        self.resume_box = QCheckBox()
+        self.resume_box.setChecked(last_resume)
+        self.body.addWidget(self.resume_box)
+        for button in self.agent_buttons.values():
+            button.toggled.connect(self._sync_resume_box)
+        self._sync_resume_box()
+
+        self.remote_box = QCheckBox(
+            tr("REMOTE CONTROL   {flag}", flag=runner.REMOTE_CONTROL_FLAG)
+        )
+        self.remote_box.setChecked(last_remote)
+        self.body.addWidget(self.remote_box)
+        for button in self.agent_buttons.values():
+            button.toggled.connect(self._sync_remote_box)
+        self._sync_remote_box()
+
         self.body.addSpacing(6)
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -261,12 +295,25 @@ class _AgentDialog(_ChromeDialog):
         flags = runner.FREE_FLAGS[self.selected_agent()]
         self.skip_box.setText(tr("OHNE RÜCKFRAGEN   {flags}", flags=flags))
 
+    def _sync_resume_box(self) -> None:
+        agent = self.selected_agent()
+        self.resume_box.setText(
+            tr("WEITERMACHEN   {flag}", flag=runner.RESUME_ARGS[agent])
+        )
+        self.resume_box.setEnabled(agent != "claude" or self._can_resume_claude)
+
+    def _sync_remote_box(self) -> None:
+        self.remote_box.setEnabled(self.selected_agent() in runner.REMOTE_AGENTS)
+
     def choice(self) -> StartChoice:
         return StartChoice(
             self.selected_agent(),
             self.admin_box.isChecked(),
             self.skip_box.isChecked(),
             self.selected_shell(),
+            self.remote_box.isEnabled() and self.remote_box.isChecked(),
+            self.resume_box.isEnabled() and self.resume_box.isChecked(),
+            self.resume_box.isEnabled(),
         )
 
 
@@ -275,9 +322,19 @@ def ask_agent(
     project: Project,
     last: str,
     shell: str = DEFAULT_SHELL,
+    remote: bool = False,
+    resume: bool = False,
 ) -> StartChoice | None:
     """Fragt, womit gestartet wird. `None` heisst: abgebrochen, nichts tun."""
-    dialog = _AgentDialog(parent, project, last, shell)
+    dialog = _AgentDialog(
+        parent,
+        project,
+        last,
+        shell,
+        remote,
+        resume,
+        runner.can_resume_claude(project.path),
+    )
     if dialog.exec() != QDialog.Accepted:
         return None
     return dialog.choice()

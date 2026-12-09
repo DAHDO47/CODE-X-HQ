@@ -86,6 +86,8 @@ Pri pokretanju dijalog pita sa čim:
 │                                 │
 │   □  KAO ADMINISTRATOR          │
 │   □  BEZ POTVRDE                │
+│   □  NASTAVI                    │
+│   □  DALJINSKO UPRAVLJ.         │
 │                                 │
 │        [ODUSTANI]  [POKRENI]    │
 └─────────────────────────────────┘
@@ -158,6 +160,25 @@ pokretanje tiho radilo bez potvrde. Kao administrator u PowerShellu
 povišena konzola prelazi u mapu projekta sa `Set-Location`
 (`_elevated_ps_params`). Da li Claude prihvata prekidač u povišenoj
 konzoli još nije isprobano.
+
+## Nastavi i Remote Control
+
+Još dvije kvačice u dijalogu pokretanja:
+
+| Kvačica | Claude | Codex |
+|---------|--------|-------|
+| `NASTAVI` | `--continue` | `resume --last` |
+| `DALJINSKO UPRAVLJANJE` | `--remote-control` | – (sivo) |
+
+`NASTAVI` nastavlja najnoviju sesiju u folderu projekta umjesto da počne
+novu. Ako Claude u tom folderu još nema sesiju, kvačica je siva —
+`claude --continue` bi se odmah prekinuo. `DALJINSKO UPRAVLJANJE` čini
+Claude sesiju dostupnom i iz claude.ai i Claude aplikacije; prekidač uvijek
+stoji na kraju reda jer prima opcionalno ime.
+
+Za razliku od `KAO ADMINISTRATOR` i `BEZ POTVRDE`, obje se pamte
+(`last_resume`, `last_remote` u `config.json`): agentu ne dozvoljavaju
+ništa dodatno.
 
 ## Kao administrator
 
@@ -422,6 +443,8 @@ Sadržaj:
   "language": "de",
   "last_agent": "claude",
   "last_shell": "cmd",
+  "last_remote": false,
+  "last_resume": false,
   "project_agents": {
     "Tarkov": "codex"
   }

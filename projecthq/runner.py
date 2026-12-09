@@ -57,10 +57,41 @@ FREE_FLAGS = {
 }
 
 
-def agent_line(agent: str, skip_permissions: bool = False) -> str:
-    """Was in der Konsole laeuft: der Agent, auf Wunsch ohne Rueckfragen."""
+#: Startet Claude mit Remote Control: die Sitzung laesst sich dann auch
+#: aus claude.ai oder der Claude-App weiterfuehren. Codex kennt nichts
+#: Vergleichbares, fuer ihn bleibt der Wunsch folgenlos. Der Schalter
+#: steht immer am Ende der Zeile - er nimmt einen optionalen Namen an,
+#: und ein Wort dahinter hielte Claude sonst fuer diesen Namen.
+REMOTE_CONTROL_FLAG = "--remote-control"
+REMOTE_AGENTS = {"claude"}
+
+
+#: Setzt die juengste Sitzung in diesem Ordner fort, statt eine neue zu
+#: beginnen. Bei Codex ist das ein Unterbefehl; die Schalter aus
+#: `FREE_FLAGS` nimmt `codex resume` genauso an wie `codex` selbst.
+RESUME_ARGS = {
+    "claude": "--continue",
+    "codex": "resume --last",
+}
+
+
+def agent_line(
+    agent: str,
+    skip_permissions: bool = False,
+    remote_control: bool = False,
+    resume: bool = False,
+) -> str:
+    """Was in der Konsole laeuft: der Agent, auf Wunsch fortgesetzt, ohne
+    Rueckfragen und - nur Claude - mit Remote Control."""
     agent = resolve_agent(agent)
-    return f"{agent} {FREE_FLAGS[agent]}" if skip_permissions else agent
+    parts = [agent]
+    if resume:
+        parts.append(RESUME_ARGS[agent])
+    if skip_permissions:
+        parts.append(FREE_FLAGS[agent])
+    if remote_control and agent in REMOTE_AGENTS:
+        parts.append(REMOTE_CONTROL_FLAG)
+    return " ".join(parts)
 
 
 def _ps_osc(code: int, colour: str) -> str:
@@ -90,6 +121,8 @@ def agent_command(
     style: str,
     shell: str = DEFAULT_SHELL,
     skip_permissions: bool = False,
+    remote_control: bool = False,
+    resume: bool = False,
 ) -> list[str]:
     """Startbefehl fuer ein Projekt: Konsole im Projektordner, darin `agent`.
 
@@ -103,7 +136,7 @@ def agent_command(
     unbekannter Agent verweigern den Start: alle fallen auf die Vorgabe
     zurueck. In der `config.json` kann von Hand stehen, was will.
     """
-    line = agent_line(agent, skip_permissions)
+    line = agent_line(agent, skip_permissions, remote_control, resume)
     if resolve_shell(shell) == "powershell":
         script = f"{ps_crt_prolog()}; {line}" if style == "crt" else line
         return ["powershell", "-NoExit", "-Command", script]
@@ -300,6 +333,8 @@ def start(
     admin: bool = False,
     skip_permissions: bool = False,
     shell: str = DEFAULT_SHELL,
+    remote_control: bool = False,
+    resume: bool = False,
 ) -> None:
     """Oeffnet eine Konsole im Projektordner und startet darin `agent`.
 
@@ -310,6 +345,9 @@ def start(
 
     `skip_permissions` haengt die Schalter aus `FREE_FLAGS` an: Claude
     fragt dann nicht mehr nach, Codex laeuft ausserdem ohne Sandbox.
+    `remote_control` startet Claude mit `--remote-control`; bei Codex
+    bleibt es ohne Wirkung. `resume` setzt die juengste Sitzung in diesem
+    Ordner fort (`RESUME_ARGS`), statt eine neue anzulegen.
 
     Fehlt der gewaehlte Agent, wird das hier gemeldet - und zwar unter
     seinem Namen. Sonst ginge eine Konsole auf, in der Windows erklaert,
@@ -329,11 +367,35 @@ def start(
                 agent=agent,
             )
         )
-    command = agent_command(agent, style, shell, skip_permissions)
+    command = agent_command(
+        agent, style, shell, skip_permissions, remote_control, resume
+    )
     if admin:
         _spawn_elevated(command, project.path)
     else:
         _spawn(command, project.path)
+
+
+def can_resume_claude(path: Path) -> bool:
+    """Gibt es in diesem Ordner eine Claude-Sitzung, die `--continue` findet?
+
+    Ohne eine bricht `claude --continue` sofort ab, und in der Konsole
+    steht nur die Meldung. Fuer Codex wird bewusst nicht gefragt: dessen
+    Archiv ist nach Datum statt nach Ordner sortiert, die Suche kostete
+    gemessen 0,2 s - auf dem haeufigsten Weg des Programms zu viel.
+    Scheitert das Lesen, gilt die Antwort als ja: lieber eine Meldung in
+    der Konsole als ein Haekchen, das sich grundlos nicht setzen laesst.
+
+    Gefragt wird nur, ob im Sitzungsordner ueberhaupt eine Datei liegt,
+    nicht `activity.claude_sessions`: das laesst Sitzungen ohne Titel und
+    ohne erste Frage aus, `--continue` findet sie trotzdem. Ein Haekchen,
+    das grundlos grau bleibt, liesse sich nicht ueberstimmen.
+    """
+    try:
+        ordner = activity._claude_folder(Path(path))
+        return ordner is not None and any(ordner.glob("*.jsonl"))
+    except Exception:  # noqa: BLE001 - undokumentiertes Format, siehe activity
+        return True
 
 
 def validate_name(new_name: str, parent: Path, current: Path | None = None) -> None:

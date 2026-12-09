@@ -144,6 +144,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "tr": "ONAY SORMADAN   {flags}",
         "es": "SIN CONFIRMACIONES   {flags}",
     },
+    "WEITERMACHEN   {flag}": {
+        "en": "CONTINUE   {flag}",
+        "bhs": "NASTAVI   {flag}",
+        "tr": "DEVAM ET   {flag}",
+        "es": "CONTINUAR   {flag}",
+    },
+    "REMOTE CONTROL   {flag}": {
+        "en": "REMOTE CONTROL   {flag}",
+        "bhs": "DALJINSKO UPRAVLJANJE   {flag}",
+        "tr": "UZAKTAN KONTROL   {flag}",
+        "es": "CONTROL REMOTO   {flag}",
+    },
     "START": {"en": "START", "bhs": "POKRENI", "tr": "BAŞLAT", "es": "INICIAR"},
     # --- Einstellungen --------------------------------------------------
     "EINSTELLUNGEN": {"en": "SETTINGS", "bhs": "POSTAVKE", "tr": "AYARLAR", "es": "AJUSTES"},

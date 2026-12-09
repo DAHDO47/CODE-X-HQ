@@ -87,6 +87,8 @@ Beim Starten fragt ein Dialog, womit:
 │                                 │
 │   □  ALS ADMINISTRATOR          │
 │   □  OHNE RÜCKFRAGEN            │
+│   □  WEITERMACHEN               │
+│   □  REMOTE CONTROL             │
 │                                 │
 │        [ABBRECHEN]  [ START ]   │
 └─────────────────────────────────┘
@@ -164,6 +166,26 @@ Start still ohne Rückfragen. Als Administrator in PowerShell wechselt
 die erhöhte Konsole per `Set-Location` in den Projektordner
 (`_elevated_ps_params`). Ob Claude den Schalter in einer erhöhten Konsole
 annimmt, ist noch nicht ausprobiert.
+
+## Weitermachen und Remote Control
+
+Zwei weitere Häkchen im Startdialog:
+
+| Häkchen | Claude | Codex |
+|---------|--------|-------|
+| `WEITERMACHEN` | `--continue` | `resume --last` |
+| `REMOTE CONTROL` | `--remote-control` | – (ausgegraut) |
+
+`WEITERMACHEN` setzt die jüngste Sitzung im Projektordner fort, statt
+eine neue zu beginnen. Hat Claude in diesem Ordner noch keine Sitzung, ist
+das Häkchen ausgegraut — `claude --continue` bräche sonst sofort ab.
+`REMOTE CONTROL` macht die Claude-Sitzung zusätzlich aus claude.ai und der
+Claude-App erreichbar; der Schalter steht immer am Ende der Zeile, weil er
+einen optionalen Namen annimmt.
+
+Anders als `ALS ADMINISTRATOR` und `OHNE RÜCKFRAGEN` werden beide gemerkt
+(`last_resume`, `last_remote` in der `config.json`): sie erlauben dem
+Agenten nichts zusätzlich.
 
 ## Als Administrator
 
@@ -458,6 +480,8 @@ Inhalt:
   "language": "de",
   "last_agent": "claude",
   "last_shell": "cmd",
+  "last_remote": false,
+  "last_resume": false,
   "project_agents": {
     "Tarkov": "codex"
   }

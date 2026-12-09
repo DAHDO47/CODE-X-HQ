@@ -141,6 +141,13 @@ class Config:
     #: Die zuletzt im Startdialog gewaehlte Shell. Anders als Admin und
     #: 'ohne Rueckfragen' harmlos genug, um sie zu merken.
     last_shell: str = DEFAULT_SHELL
+    #: Ob Claude zuletzt mit Remote Control gestartet wurde. Gemerkt wie
+    #: die Shell: es erlaubt dem Agenten nichts, es macht die Sitzung nur
+    #: zusaetzlich aus claude.ai und der Claude-App erreichbar.
+    last_remote: bool = False
+    #: Ob zuletzt die juengste Sitzung fortgesetzt wurde, statt eine neue
+    #: zu beginnen. Gemerkt aus demselben Grund wie die Shell.
+    last_resume: bool = False
     #: Projektname -> Agent, mit dem dieses Projekt zuletzt lief. Steht
     #: hier und nicht am `Project`: der Scanner liest den Ordner, und im
     #: Ordner ist nicht zu sehen, womit er zuletzt geoeffnet wurde.
@@ -202,6 +209,8 @@ class Config:
 
         # Und fuer die Shell: eine Datei aus einer Vorversion kennt sie nicht.
         last_shell = resolve_shell(data.get("last_shell"))
+        last_remote = data.get("last_remote") is True
+        last_resume = data.get("last_resume") is True
 
         # Und dieselbe Regel je Eintrag: ein Projekt mit unbrauchbarem
         # Agenten verliert seinen Eintrag, nicht die ganze Tabelle. In der
@@ -253,6 +262,8 @@ class Config:
             language=language,
             last_agent=last_agent,
             last_shell=last_shell,
+            last_remote=last_remote,
+            last_resume=last_resume,
             project_agents=project_agents,
             project_started=project_started,
             shutdown_at=shutdown_at,
@@ -271,6 +282,8 @@ class Config:
             "language": self.language,
             "last_agent": self.last_agent,
             "last_shell": self.last_shell,
+            "last_remote": self.last_remote,
+            "last_resume": self.last_resume,
             "project_agents": self.project_agents,
             "project_started": self.project_started,
             "shutdown_at": self.shutdown_at,

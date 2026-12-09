@@ -94,7 +94,7 @@ def test_admin_is_off_at_every_start(app, project):
 
 def test_ask_agent_reports_a_plain_start(app, project, monkeypatch):
     monkeypatch.setattr(_AgentDialog, "exec", lambda self: QDialog.Accepted)
-    assert dialogs.ask_agent(None, project, "claude") == ("claude", False, False, "cmd")
+    assert dialogs.ask_agent(None, project, "claude") == ("claude", False, False, "cmd", False, False, True)
 
 
 def test_ask_agent_reports_the_ticked_admin_box(app, project, monkeypatch):
@@ -103,7 +103,7 @@ def test_ask_agent_reports_the_ticked_admin_box(app, project, monkeypatch):
         return QDialog.Accepted
 
     monkeypatch.setattr(_AgentDialog, "exec", accept)
-    assert dialogs.ask_agent(None, project, "codex") == ("codex", True, False, "cmd")
+    assert dialogs.ask_agent(None, project, "codex") == ("codex", True, False, "cmd", False, False, True)
 
 
 def test_the_choice_can_be_read_by_name(app, project, monkeypatch):
@@ -147,7 +147,7 @@ def test_ask_agent_reports_the_ticked_skip_box(app, project, monkeypatch):
         return QDialog.Accepted
 
     monkeypatch.setattr(_AgentDialog, "exec", accept)
-    assert dialogs.ask_agent(None, project, "claude") == ("claude", False, True, "cmd")
+    assert dialogs.ask_agent(None, project, "claude") == ("claude", False, True, "cmd", False, False, True)
 
 
 # --- cmd oder PowerShell --------------------------------------------------
@@ -176,3 +176,61 @@ def test_ask_agent_reports_the_chosen_shell(app, project, monkeypatch):
 
     monkeypatch.setattr(_AgentDialog, "exec", accept)
     assert dialogs.ask_agent(None, project, "codex").shell == "powershell"
+
+
+# --- Weitermachen und Remote Control --------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def resumable(monkeypatch):
+    """Tut so, als haette Claude in jedem Ordner schon eine Sitzung.
+
+    Sonst hinge jeder Dialogtest davon ab, was unter ~/.claude liegt.
+    """
+    monkeypatch.setattr(dialogs.runner, "can_resume_claude", lambda path: True)
+
+
+def test_resume_and_remote_are_off_without_a_remembered_choice(app, project):
+    dialog = _AgentDialog(None, project, "claude")
+    assert dialog.resume_box.isChecked() is False
+    assert dialog.remote_box.isChecked() is False
+
+
+def test_resume_and_remote_start_as_remembered(app, project):
+    dialog = _AgentDialog(None, project, "claude", "cmd", True, True)
+    choice = dialog.choice()
+    assert (choice.remote_control, choice.resume) == (True, True)
+
+
+def test_resume_label_names_the_command_of_the_chosen_agent(app, project):
+    dialog = _AgentDialog(None, project, "claude")
+    assert "--continue" in dialog.resume_box.text()
+    dialog.agent_buttons["codex"].setChecked(True)
+    assert "resume --last" in dialog.resume_box.text()
+
+
+def test_remote_control_is_greyed_out_for_codex(app, project):
+    dialog = _AgentDialog(None, project, "codex", "cmd", True)
+    assert dialog.remote_box.isEnabled() is False
+    assert dialog.choice().remote_control is False
+    dialog.agent_buttons["claude"].setChecked(True)
+    assert dialog.choice().remote_control is True
+
+
+def test_resume_is_greyed_out_when_claude_has_no_session_here(app, project):
+    dialog = _AgentDialog(None, project, "claude", "cmd", False, True, False)
+    assert dialog.resume_box.isEnabled() is False
+    choice = dialog.choice()
+    assert (choice.resume, choice.resume_offered) == (False, False)
+
+
+def test_codex_may_resume_even_without_a_claude_session(app, project):
+    dialog = _AgentDialog(None, project, "codex", "cmd", False, True, False)
+    assert dialog.choice().resume is True
+
+
+def test_ask_agent_asks_whether_claude_can_resume(app, project, monkeypatch):
+    monkeypatch.setattr(dialogs.runner, "can_resume_claude", lambda path: False)
+    monkeypatch.setattr(_AgentDialog, "exec", lambda self: QDialog.Accepted)
+    choice = dialogs.ask_agent(None, project, "claude", resume=True)
+    assert (choice.resume, choice.resume_offered) == (False, False)

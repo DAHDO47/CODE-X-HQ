@@ -86,6 +86,8 @@ When starting, a dialog asks what to start with:
 │                                 │
 │   □  AS ADMINISTRATOR           │
 │   □  NO CONFIRMATIONS           │
+│   □  CONTINUE                   │
+│   □  REMOTE CONTROL             │
 │                                 │
 │           [CANCEL]  [ START ]   │
 └─────────────────────────────────┘
@@ -162,6 +164,26 @@ would silently run without confirmations. As administrator in PowerShell
 the elevated console changes into the project folder with `Set-Location`
 (`_elevated_ps_params`). Whether Claude accepts the flag in an elevated
 console has not been tried yet.
+
+## Continue and Remote Control
+
+Two more checkboxes in the start dialog:
+
+| Checkbox | Claude | Codex |
+|----------|--------|-------|
+| `CONTINUE` | `--continue` | `resume --last` |
+| `REMOTE CONTROL` | `--remote-control` | – (greyed out) |
+
+`CONTINUE` resumes the most recent session in the project folder instead
+of starting a new one. If Claude has no session in that folder yet, the
+box is greyed out — `claude --continue` would exit straight away.
+`REMOTE CONTROL` also makes the Claude session reachable from claude.ai
+and the Claude app; the flag always comes last on the line because it
+takes an optional name.
+
+Unlike `AS ADMINISTRATOR` and `NO CONFIRMATIONS`, both are remembered
+(`last_resume`, `last_remote` in `config.json`): they grant the agent
+nothing extra.
 
 ## As administrator
 
@@ -447,6 +469,8 @@ Contents:
   "language": "de",
   "last_agent": "claude",
   "last_shell": "cmd",
+  "last_remote": false,
+  "last_resume": false,
   "project_agents": {
     "Tarkov": "codex"
   }

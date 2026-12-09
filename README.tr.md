@@ -88,6 +88,8 @@ Başlatırken bir iletişim kutusu neyle başlatılacağını sorar:
 │                                 │
 │   □  YÖNETİCİ OLARAK            │
 │   □  ONAY SORMADAN              │
+│   □  DEVAM ET                   │
+│   □  UZAKTAN KONTROL            │
 │                                 │
 │           [İPTAL]  [BAŞLAT]     │
 └─────────────────────────────────┘
@@ -165,6 +167,25 @@ sessizce onay sormadan çalışırdı. PowerShell'de yönetici olarak,
 yükseltilmiş konsol `Set-Location` ile proje klasörüne geçer
 (`_elevated_ps_params`). Claude'un yükseltilmiş bir konsolda parametreyi
 kabul edip etmediği henüz denenmedi.
+
+## Devam et ve Remote Control
+
+Başlatma iletişim kutusunda iki onay kutusu daha:
+
+| Kutu | Claude | Codex |
+|------|--------|-------|
+| `DEVAM ET` | `--continue` | `resume --last` |
+| `UZAKTAN KONTROL` | `--remote-control` | – (gri) |
+
+`DEVAM ET`, yeni bir oturum başlatmak yerine proje klasöründeki en son
+oturumu sürdürür. Claude'un o klasörde henüz oturumu yoksa kutu gridir —
+`claude --continue` aksi halde hemen kapanırdı. `UZAKTAN KONTROL`, Claude
+oturumunu claude.ai ve Claude uygulamasından da erişilebilir yapar; anahtar
+isteğe bağlı bir ad aldığı için her zaman satırın sonunda durur.
+
+`YÖNETİCİ OLARAK` ve `ONAY SORMADAN`'dan farklı olarak ikisi de hatırlanır
+(`config.json` içinde `last_resume`, `last_remote`): ajana ek bir izin
+vermezler.
 
 ## Yönetici olarak
 
@@ -444,6 +465,8 @@ dosya ilk başlatmada bir kez devralınır (kopyalanır, taşınmaz).
   "language": "de",
   "last_agent": "claude",
   "last_shell": "cmd",
+  "last_remote": false,
+  "last_resume": false,
   "project_agents": {
     "Tarkov": "codex"
   }

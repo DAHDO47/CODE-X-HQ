@@ -87,6 +87,8 @@ Al iniciar, un diálogo pregunta con qué:
 │                                 │
 │   □  COMO ADMINISTRADOR         │
 │   □  SIN CONFIRMACIONES         │
+│   □  CONTINUAR                  │
+│   □  CONTROL REMOTO             │
 │                                 │
 │        [CANCELAR]  [INICIAR]    │
 └─────────────────────────────────┘
@@ -164,6 +166,26 @@ posterior se ejecutaría en silencio sin confirmaciones. Como administrador
 en PowerShell, la consola elevada entra en la carpeta del proyecto con
 `Set-Location` (`_elevated_ps_params`). Aún no se ha probado si Claude
 acepta el parámetro en una consola elevada.
+
+## Continuar y Remote Control
+
+Dos casillas más en el diálogo de inicio:
+
+| Casilla | Claude | Codex |
+|---------|--------|-------|
+| `CONTINUAR` | `--continue` | `resume --last` |
+| `CONTROL REMOTO` | `--remote-control` | – (en gris) |
+
+`CONTINUAR` retoma la sesión más reciente en la carpeta del proyecto en
+lugar de empezar una nueva. Si Claude aún no tiene ninguna sesión en esa
+carpeta, la casilla aparece en gris — `claude --continue` terminaría al
+instante. `CONTROL REMOTO` hace que la sesión de Claude también sea
+accesible desde claude.ai y la app de Claude; el interruptor va siempre al
+final de la línea porque admite un nombre opcional.
+
+A diferencia de `COMO ADMINISTRADOR` y `SIN CONFIRMACIONES`, ambas se
+recuerdan (`last_resume`, `last_remote` en `config.json`): no conceden
+nada adicional al agente.
 
 ## Como administrador
 
@@ -445,6 +467,8 @@ Contenido:
   "language": "de",
   "last_agent": "claude",
   "last_shell": "cmd",
+  "last_remote": false,
+  "last_resume": false,
   "project_agents": {
     "Tarkov": "codex"
   }

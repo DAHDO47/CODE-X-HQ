@@ -1153,3 +1153,100 @@ def test_skip_permissions_as_admin_drops_session_markers(
     (_program, params, _cwd), = elevated
     assert "Remove-Item Env:CLAUDECODE -ErrorAction SilentlyContinue" in params
     assert params.count('"') == 2
+
+
+# --- Weitermachen und Remote Control --------------------------------------
+
+
+def test_remote_control_is_appended_to_claude(tmp_path, monkeypatch, agents_in_path):
+    command = spawned_command(
+        tmp_path,
+        monkeypatch,
+        lambda p: runner.start(p, "claude", "classic", remote_control=True),
+    )
+    assert command == ["cmd", "/K", "claude --remote-control"]
+
+
+def test_remote_control_is_ignored_for_codex(tmp_path, monkeypatch, agents_in_path):
+    command = spawned_command(
+        tmp_path,
+        monkeypatch,
+        lambda p: runner.start(p, "codex", "classic", remote_control=True),
+    )
+    assert command == ["cmd", "/K", "codex"]
+
+
+def test_resume_continues_claude(tmp_path, monkeypatch, agents_in_path):
+    command = spawned_command(
+        tmp_path,
+        monkeypatch,
+        lambda p: runner.start(p, "claude", "classic", resume=True, shell="powershell"),
+    )
+    assert command == ["powershell", "-NoExit", "-Command", "claude --continue"]
+
+
+def test_resume_uses_the_codex_subcommand_before_its_flags(
+    tmp_path, monkeypatch, agents_in_path
+):
+    command = spawned_command(
+        tmp_path,
+        monkeypatch,
+        lambda p: runner.start(
+            p, "codex", "classic", skip_permissions=True, resume=True
+        ),
+    )
+    assert command == [
+        "cmd",
+        "/K",
+        "codex resume --last --sandbox danger-full-access --ask-for-approval never",
+    ]
+
+
+def test_everything_at_once_keeps_remote_control_last(
+    tmp_path, monkeypatch, agents_in_path
+):
+    """`--remote-control` nimmt einen optionalen Namen - nichts darf folgen."""
+    command = spawned_command(
+        tmp_path,
+        monkeypatch,
+        lambda p: runner.start(
+            p,
+            "claude",
+            "classic",
+            skip_permissions=True,
+            remote_control=True,
+            resume=True,
+        ),
+    )
+    assert command == [
+        "cmd",
+        "/K",
+        "claude --continue --dangerously-skip-permissions --remote-control",
+    ]
+
+
+def test_can_resume_claude_follows_the_session_archive(tmp_path, monkeypatch):
+    archiv = tmp_path / "archiv"
+    monkeypatch.setattr(runner.activity, "CLAUDE_ROOT", archiv)
+    projekt = tmp_path / "Alpha"
+    projekt.mkdir()
+    assert runner.can_resume_claude(projekt) is False
+
+    ordner = archiv / runner.activity.claude_folder_name(projekt)
+    ordner.mkdir(parents=True)
+    assert runner.can_resume_claude(projekt) is False
+
+    # Auch eine Sitzung ohne Titel und ohne Frage zaehlt - `--continue`
+    # findet sie.
+    (ordner / "s.jsonl").write_text("", encoding="utf-8")
+    assert runner.can_resume_claude(projekt) is True
+
+
+def test_can_resume_claude_says_yes_when_the_archive_is_unreadable(
+    tmp_path, monkeypatch
+):
+    def kaputt(path):
+        raise ValueError("neues Format")
+
+    monkeypatch.setattr(runner.activity, "_claude_folder", kaputt)
+    assert runner.can_resume_claude(tmp_path) is True

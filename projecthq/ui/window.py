@@ -740,7 +740,12 @@ class MainWindow(QMainWindow):
             return
 
         choice = dialogs.ask_agent(
-            self, project, self.config.last_agent, shell=self.config.last_shell
+            self,
+            project,
+            self.config.last_agent,
+            shell=self.config.last_shell,
+            remote=self.config.last_remote,
+            resume=self.config.last_resume,
         )
         if choice is None:
             return
@@ -754,6 +759,19 @@ class MainWindow(QMainWindow):
             self.config.last_agent = choice.agent
             self.config.last_shell = choice.shell
             self.config.save(self.config_path)
+        # Remote Control nur bei Claude merken: ein Codex-Start meldet es
+        # immer aus und soll Claudes Wahl nicht ueberschreiben.
+        if (
+            choice.agent in runner.REMOTE_AGENTS
+            and choice.remote_control != self.config.last_remote
+        ):
+            self.config.last_remote = choice.remote_control
+            self.config.save(self.config_path)
+        # Ein ausgegrautes Haekchen meldet 'aus', obwohl der Nutzer es
+        # nicht abgewaehlt hat - nur eine echte Wahl wird gemerkt.
+        if choice.resume_offered and choice.resume != self.config.last_resume:
+            self.config.last_resume = choice.resume
+            self.config.save(self.config_path)
 
         try:
             runner.start(
@@ -763,6 +781,8 @@ class MainWindow(QMainWindow):
                 choice.admin,
                 skip_permissions=choice.skip_permissions,
                 shell=choice.shell,
+                remote_control=choice.remote_control,
+                resume=choice.resume,
             )
         except runner.RunnerError as exc:
             dialogs.show_error(self, str(exc))

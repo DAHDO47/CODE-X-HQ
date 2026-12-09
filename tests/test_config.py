@@ -92,6 +92,8 @@ def test_save_no_longer_writes_a_commands_block(tmp_path):
         "language",
         "last_agent",
         "last_shell",
+        "last_remote",
+        "last_resume",
         "project_agents",
         "project_started",
         "shutdown_at",
@@ -622,3 +624,30 @@ def test_load_rejects_an_unknown_language(tmp_path):
     path = tmp_path / "c.json"
     path.write_text(json.dumps({"language": "klingon"}), encoding="utf-8")
     assert Config.load(path).language == "de"
+
+
+# --- Weitermachen und Remote Control --------------------------------------
+
+
+def test_resume_and_remote_default_to_off(tmp_path):
+    cfg = Config.load(tmp_path / "nope.json")
+    assert (cfg.last_resume, cfg.last_remote) == (False, False)
+
+
+def test_resume_and_remote_survive_save_and_load(tmp_path):
+    path = tmp_path / "config.json"
+    cfg = Config.load(path)
+    cfg.last_resume = True
+    cfg.last_remote = True
+    cfg.save(path)
+    loaded = Config.load(path)
+    assert (loaded.last_resume, loaded.last_remote) == (True, True)
+
+
+def test_load_accepts_only_real_booleans_for_resume_and_remote(tmp_path):
+    path = tmp_path / "c.json"
+    path.write_text(
+        json.dumps({"last_resume": "yes", "last_remote": 1}), encoding="utf-8"
+    )
+    cfg = Config.load(path)
+    assert (cfg.last_resume, cfg.last_remote) == (False, False)

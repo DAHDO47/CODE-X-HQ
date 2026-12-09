@@ -68,7 +68,7 @@ def nothing_blocks(monkeypatch):
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: dialogs.StartChoice(last, False),
+        lambda parent, project, last, shell=None, **_: dialogs.StartChoice(last, False),
     )
     monkeypatch.setattr(
         runner.shutil,
@@ -497,7 +497,7 @@ def chooses(monkeypatch):
         monkeypatch.setattr(
             dialogs,
             "ask_agent",
-            lambda parent, project, last, shell=None: dialogs.StartChoice(agent, False),
+            lambda parent, project, last, shell=None, **_: dialogs.StartChoice(agent, False),
         )
 
     return choose
@@ -510,10 +510,12 @@ def started(monkeypatch):
     monkeypatch.setattr(
         runner,
         "start",
-        lambda project, agent, style, admin, skip_permissions=False, shell="cmd": calls.append(
+        lambda project, agent, style, admin, skip_permissions=False, shell="cmd", remote_control=False, resume=False: calls.append(
             (project.name, agent, style, admin)
             + (("skip",) if skip_permissions else ())
             + ((shell,) if shell != "cmd" else ())
+            + (("remote",) if remote_control else ())
+            + (("resume",) if resume else ())
         ),
     )
     return calls
@@ -522,7 +524,7 @@ def started(monkeypatch):
 def test_starting_asks_which_agent_to_use(win, monkeypatch, started):
     asked = []
 
-    def fake_ask(parent, project, last, shell=None):
+    def fake_ask(parent, project, last, shell=None, **_):
         asked.append((project.name, last))
         return dialogs.StartChoice("codex", False)
 
@@ -535,7 +537,7 @@ def test_starting_asks_which_agent_to_use(win, monkeypatch, started):
 
 
 def test_cancelling_the_dialog_starts_nothing(win, monkeypatch, started):
-    monkeypatch.setattr(dialogs, "ask_agent", lambda parent, project, last, shell=None: None)
+    monkeypatch.setattr(dialogs, "ask_agent", lambda parent, project, last, shell=None, **_: None)
     select(win, "Tarkov")
     win._start()
     assert started == []
@@ -564,7 +566,7 @@ def test_the_dialog_offers_the_remembered_choice_next_time(win, monkeypatch, sta
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: seen.append(last)
+        lambda parent, project, last, shell=None, **_: seen.append(last)
         or dialogs.StartChoice("codex", False),
     )
     select(win, "Tarkov")
@@ -579,7 +581,7 @@ def test_the_chosen_shell_is_used_and_remembered(win, monkeypatch, started, tmp_
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: seen.append(shell)
+        lambda parent, project, last, shell=None, **_: seen.append(shell)
         or dialogs.StartChoice("claude", False, True, "powershell"),
     )
     select(win, "Tarkov")
@@ -593,7 +595,7 @@ def test_the_chosen_shell_is_used_and_remembered(win, monkeypatch, started, tmp_
 
 
 def test_a_cancelled_dialog_changes_nothing(win, monkeypatch, started, tmp_path):
-    monkeypatch.setattr(dialogs, "ask_agent", lambda parent, project, last, shell=None: None)
+    monkeypatch.setattr(dialogs, "ask_agent", lambda parent, project, last, shell=None, **_: None)
     select(win, "Tarkov")
     win._start()
 
@@ -608,7 +610,7 @@ def test_a_new_project_also_asks(win, monkeypatch, started, demo_root):
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: asked.append(project.name)
+        lambda parent, project, last, shell=None, **_: asked.append(project.name)
         or dialogs.StartChoice("claude", False),
     )
     win._new_project()
@@ -842,7 +844,7 @@ def test_a_ticked_admin_box_reaches_the_runner(win, monkeypatch, started):
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: dialogs.StartChoice("claude", True),
+        lambda parent, project, last, shell=None, **_: dialogs.StartChoice("claude", True),
     )
     select(win, "Tarkov")
     win._start()
@@ -853,7 +855,7 @@ def test_a_ticked_skip_box_reaches_the_runner(win, monkeypatch, started):
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: dialogs.StartChoice("claude", False, True),
+        lambda parent, project, last, shell=None, **_: dialogs.StartChoice("claude", False, True),
     )
     select(win, "Tarkov")
     win._start()
@@ -875,7 +877,7 @@ def test_the_admin_choice_is_not_written_to_the_config(
     monkeypatch.setattr(
         dialogs,
         "ask_agent",
-        lambda parent, project, last, shell=None: dialogs.StartChoice("codex", True),
+        lambda parent, project, last, shell=None, **_: dialogs.StartChoice("codex", True),
     )
     select(win, "Tarkov")
     win._start()
@@ -1601,3 +1603,54 @@ def test_a_scheduled_shutdown_is_shown_again_after_a_restart(
     config.projects_root = demo_root
     again = MainWindow(config, tmp_path / "config.json")
     assert again.shutdown_button.objectName() == "danger"
+
+
+# --- Weitermachen und Remote Control --------------------------------------
+
+
+def test_resume_and_remote_are_passed_on_and_remembered(
+    win, monkeypatch, started, tmp_path
+):
+    seen = []
+
+    def fake_ask(parent, project, last, shell=None, remote=False, resume=False):
+        seen.append((remote, resume))
+        return dialogs.StartChoice(
+            "claude", False, False, "cmd", remote_control=True, resume=True
+        )
+
+    monkeypatch.setattr(dialogs, "ask_agent", fake_ask)
+    select(win, "Tarkov")
+    win._start()
+    win._start()
+
+    assert seen == [(False, False), (True, True)]
+    assert started[-1] == ("Tarkov", "claude", "crt", False, "remote", "resume")
+    saved = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
+    assert (saved["last_remote"], saved["last_resume"]) == (True, True)
+
+
+def test_a_codex_start_keeps_the_remembered_remote_control(
+    win, monkeypatch, started
+):
+    win.config.last_remote = True
+    monkeypatch.setattr(
+        dialogs,
+        "ask_agent",
+        lambda *a, **k: dialogs.StartChoice("codex", False),
+    )
+    select(win, "Tarkov")
+    win._start()
+    assert win.config.last_remote is True
+
+
+def test_a_greyed_out_resume_box_is_not_remembered(win, monkeypatch, started):
+    win.config.last_resume = True
+    monkeypatch.setattr(
+        dialogs,
+        "ask_agent",
+        lambda *a, **k: dialogs.StartChoice("claude", False, resume_offered=False),
+    )
+    select(win, "Tarkov")
+    win._start()
+    assert win.config.last_resume is True
